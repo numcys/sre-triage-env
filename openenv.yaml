@@ -1,0 +1,11 @@
+name: sre_triage_env
+description: >
+  SRE Incident Triage Environment — Train AI agents to triage, diagnose,
+  and remediate real-world production incidents across a simulated
+  microservice architecture. Features 10 incident scenarios spanning
+  3 difficulty levels with rich, partial-credit reward signals.
+version: "0.1.0"
+tasks:
+  - alert_classification
+  - root_cause_analysis
+  - full_incident_response
