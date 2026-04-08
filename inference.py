@@ -219,32 +219,62 @@ def get_model_action(
         return {"action_type": "check_alerts", "parameters": {}}
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
+async def connect_env(task_name: str) -> SreTriageEnv:
+    """Connect to the environment, trying multiple strategies.
+
+    Order of preference:
+    1. If ENV_BASE_URL is set, connect directly (validator scenario)
+    2. Try from_docker_image() (local dev scenario)
+    3. Raise if nothing works
+    """
+    base_url = os.getenv("ENV_BASE_URL")
+
+    # Strategy 1: Direct connection to a running server
+    if base_url:
+        print(f"[DEBUG] Connecting via base_url: {base_url}", flush=True)
+        env = SreTriageEnv(base_url=base_url)
+        await env.connect()
+        return env
+
+    # Strategy 2: Try starting a Docker container
+    try:
+        print(f"[DEBUG] Trying from_docker_image({LOCAL_IMAGE_NAME})", flush=True)
+        env = await SreTriageEnv.from_docker_image(
+            LOCAL_IMAGE_NAME,
+            env_vars={"SRE_TASK_NAME": task_name},
+        )
+        return env
+    except Exception as docker_err:
+        print(f"[DEBUG] from_docker_image failed: {docker_err}", flush=True)
+
+    # Strategy 3: Try connecting to localhost:8000 (common default)
+    fallback_url = "http://localhost:8000"
+    print(f"[DEBUG] Falling back to {fallback_url}", flush=True)
+    env = SreTriageEnv(base_url=fallback_url)
+    await env.connect()
+    return env
+
 
 async def run_task(client_llm: OpenAI, task_config: Dict) -> float:
     """Run a single task and return the final score."""
     task_name = task_config["name"]
     max_steps = task_config["max_steps"]
 
-    # Pass task env var to the Docker container
-    os.environ["SRE_TASK_NAME"] = task_name
-
-    env = await SreTriageEnv.from_docker_image(
-        LOCAL_IMAGE_NAME,
-        env_vars={"SRE_TASK_NAME": task_name},
-    )
-
     history: List[str] = []
     rewards: List[float] = []
     steps_taken = 0
     score = 0.0
     success = False
+    env = None
 
     log_start(task=task_name, env=BENCHMARK, model=MODEL_NAME)
 
     try:
+        # Pass task env var to the Docker container
+        os.environ["SRE_TASK_NAME"] = task_name
+
+        env = await connect_env(task_name)
+
         result = await env.reset()
         obs = result.observation
         last_result = obs.action_result
@@ -303,10 +333,11 @@ async def run_task(client_llm: OpenAI, task_config: Dict) -> float:
         print(f"[DEBUG] Task {task_name} failed: {exc}", flush=True)
 
     finally:
-        try:
-            await env.close()
-        except Exception as e:
-            print(f"[DEBUG] env.close() error: {e}", flush=True)
+        if env is not None:
+            try:
+                await env.close()
+            except Exception as e:
+                print(f"[DEBUG] env.close() error: {e}", flush=True)
         log_end(success=success, steps=steps_taken, score=score, rewards=rewards)
 
     return score
