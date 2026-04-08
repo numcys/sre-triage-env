@@ -223,18 +223,28 @@ async def connect_env(task_name: str) -> SreTriageEnv:
     """Connect to the environment, trying multiple strategies.
 
     Order of preference:
-    1. If ENV_BASE_URL is set, connect directly (validator scenario)
+    1. If any known base URL env var is set, connect directly (validator scenario)
     2. Try from_docker_image() (local dev scenario)
-    3. Raise if nothing works
+    3. Try localhost on common ports (fallback)
     """
-    base_url = os.getenv("ENV_BASE_URL")
+    import httpx
 
-    # Strategy 1: Direct connection to a running server
-    if base_url:
-        print(f"[DEBUG] Connecting via base_url: {base_url}", flush=True)
-        env = SreTriageEnv(base_url=base_url)
-        await env.connect()
-        return env
+    # Strategy 1: Check all plausible env var names the validator might set
+    url_env_vars = [
+        "ENV_BASE_URL",
+        "OPENENV_BASE_URL",
+        "BASE_URL",
+        "SERVER_URL",
+        "CONTAINER_URL",
+        "ENV_URL",
+    ]
+    for var_name in url_env_vars:
+        base_url = os.getenv(var_name)
+        if base_url:
+            print(f"[DEBUG] Connecting via {var_name}={base_url}", flush=True)
+            env = SreTriageEnv(base_url=base_url)
+            await env.connect()
+            return env
 
     # Strategy 2: Try starting a Docker container
     try:
@@ -247,9 +257,24 @@ async def connect_env(task_name: str) -> SreTriageEnv:
     except Exception as docker_err:
         print(f"[DEBUG] from_docker_image failed: {docker_err}", flush=True)
 
-    # Strategy 3: Try connecting to localhost:8000 (common default)
+    # Strategy 3: Probe localhost on common ports
+    candidate_ports = [8000, 8080, 80, 7860, 3000]
+    for port in candidate_ports:
+        probe_url = f"http://localhost:{port}"
+        try:
+            async with httpx.AsyncClient(timeout=3.0) as client:
+                resp = await client.get(f"{probe_url}/health")
+                if resp.status_code == 200:
+                    print(f"[DEBUG] Found server on {probe_url}", flush=True)
+                    env = SreTriageEnv(base_url=probe_url)
+                    await env.connect()
+                    return env
+        except Exception:
+            continue
+
+    # Last resort: just try localhost:8000 and let it fail into the caller's except
     fallback_url = "http://localhost:8000"
-    print(f"[DEBUG] Falling back to {fallback_url}", flush=True)
+    print(f"[DEBUG] Last resort fallback to {fallback_url}", flush=True)
     env = SreTriageEnv(base_url=fallback_url)
     await env.connect()
     return env
