@@ -13,7 +13,7 @@ An OpenEnv environment that trains AI agents to **triage, diagnose, and remediat
 
 ## Overview
 
-This environment simulates a realistic e-commerce platform with 14 interconnected microservices experiencing various production incidents. The AI agent acts as an SRE (Site Reliability Engineer) and must:
+This environment simulates a realistic e-commerce platform with 14 interconnected microservices experiencing various production incidents. Powered by a **procedural scenario generation engine** (similar to Reasoning Gym), every episode synthesizes infinite variations of metric anomalies, unique cascading logs, and dependency failures from a deterministic seed. The AI agent acts as an SRE (Site Reliability Engineer) and must:
 
 1. **Investigate** — Query logs, check metrics, inspect service topology
 2. **Classify** — Determine incident severity and category
@@ -25,10 +25,10 @@ This environment simulates a realistic e-commerce platform with 14 interconnecte
 
 This environment addresses a critical gap in the AI agent training ecosystem. "Copilot for SRE" is being actively developed at every major AI company, but there are **zero standardized training environments** for incident response. This environment provides:
 
-- **Realistic failure modes** from 10 distinct production incident scenarios
-- **Rich reward signals** with partial credit for each diagnostic step
-- **Multi-step, long-horizon tasks** that require reasoning across multiple data sources
-- **Deterministic grading** suitable for RL post-training pipelines
+- **Infinite procedural failure combinations** across 4 archetype families (db_timeouts, memory_leaks, bad_deploys, network_partitions)
+- **Rich reward signals (Rubrics)** with partial credit for each diagnostic process step
+- **Multi-step, long-horizon tasks** that require robust agent planning across distinct data modalities (metrics, logs, topology)
+- **Deterministic, seed-based grading** perfectly suited for RL post-training pipelines like GRPO
 
 ## Tasks
 

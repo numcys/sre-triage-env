@@ -53,6 +53,7 @@ class SreTriageEnv(
             topology_info=obs_data.get("topology_info", {}),
             active_alerts=obs_data.get("active_alerts", []),
             system_status=obs_data.get("system_status", {}),
+            dataset_metadata=obs_data.get("dataset_metadata", {}),
             action_result=obs_data.get("action_result", ""),
             available_actions=obs_data.get("available_actions", []),
             task_description=obs_data.get("task_description", ""),

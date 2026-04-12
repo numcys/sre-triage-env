@@ -98,6 +98,10 @@ class SreTriageObservation(Observation):
         default_factory=dict,
         description="Service-name → health status (healthy/degraded/down)",
     )
+    dataset_metadata: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Metadata from the generator (e.g. seed, difficulty, incident type)",
+    )
     action_result: str = Field(
         default="",
         description="Human-readable result of the last action",
