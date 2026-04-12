@@ -107,7 +107,7 @@ class SreTriageEnvironment(Environment):
             version="1.0.0",
         )
 
-    def reset(self, scenario_type: str = "random", seed: int = None, difficulty: str = "medium") -> SreTriageObservation:
+    def reset(self, scenario_type: str = "random", seed: Optional[int] = None, difficulty: str = "medium") -> SreTriageObservation:
         """Reset environment with a new or specified scenario."""
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._actions_taken = []
