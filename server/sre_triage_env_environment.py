@@ -18,7 +18,7 @@ try:
 except ImportError:
     from models import SreTriageAction, SreTriageObservation
 
-from .scenarios import SCENARIOS, TASK_SCENARIOS, get_scenario
+from .generator import generate_scenario
 from .topology import get_topology, get_all_service_names, SERVICES
 from .graders import grade_classification, grade_root_cause, grade_incident_response
 
@@ -107,7 +107,7 @@ class SreTriageEnvironment(Environment):
             version="1.0.0",
         )
 
-    def reset(self) -> SreTriageObservation:
+    def reset(self, scenario_type: str = "random", seed: int = None, difficulty: str = "medium") -> SreTriageObservation:
         """Reset environment with a new or specified scenario."""
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._actions_taken = []
@@ -119,13 +119,8 @@ class SreTriageEnvironment(Environment):
         self._accumulated_reward = 0.0
         self._dangerous_actions = 0
 
-        # Pick scenario
-        if self._forced_scenario_id:
-            self._scenario = get_scenario(self._forced_scenario_id)
-        else:
-            available = TASK_SCENARIOS.get(self._task_name, list(SCENARIOS.keys()))
-            chosen_id = random.choice(available)
-            self._scenario = get_scenario(chosen_id)
+        # Build scenario using the procedural generator
+        self._scenario = generate_scenario(scenario_type=scenario_type, seed=seed, difficulty=difficulty)
 
         # Build initial observation — show alerts and system status
         return SreTriageObservation(
@@ -134,6 +129,7 @@ class SreTriageEnvironment(Environment):
             topology_info={},
             active_alerts=self._scenario["alerts"],
             system_status=self._scenario["system_status"],
+            dataset_metadata=self._scenario.get("dataset_metadata", {}),
             action_result=f"Incident detected: {self._scenario['title']}. Begin triage.",
             available_actions=self._get_available_actions(),
             task_description=TASK_DESCRIPTIONS.get(self._task_name, ""),
@@ -212,6 +208,7 @@ class SreTriageEnvironment(Environment):
             topology_info=topology,
             active_alerts=alerts,
             system_status=self._scenario.get("system_status", {}),
+            dataset_metadata=self._scenario.get("dataset_metadata", {}),
             action_result=result,
             available_actions=self._get_available_actions(),
             task_description=TASK_DESCRIPTIONS.get(self._task_name, ""),
